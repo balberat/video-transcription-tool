@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>YouTube Speech to Text</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+
+    <!-- Toast -->
+    <div id="toast"
+        class="hidden fixed bottom-6 right-6 bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg transition-opacity">
+        ✅ Metin kopyalandı
+    </div>
+
+    <div class="w-full max-w-3xl bg-white shadow-lg rounded-xl p-6">
+        <h1 class="text-2xl font-bold text-center mb-4">
+            🎙️ YouTube Speech to Text
+        </h1>
+
+        <!-- Input -->
+        <input id="youtubeUrl" type="text" placeholder="YouTube video linkini yapıştırın..."
+            class="w-full border rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring focus:border-blue-400" />
+
+        <!-- Button -->
+        <button id="transcribeBtn" onclick="transcribe()"
+            class="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60 disabled:cursor-not-allowed">
+            <span id="btnText">Transcribe</span>
+            <svg id="spinner" class="hidden w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+        </button>
+
+        <!-- Loading text -->
+        <div id="loading" class="hidden text-center mt-4 text-blue-600">
+            ⏳ Transcription yapılıyor, lütfen bekleyin...
+        </div>
+
+        <!-- Result -->
+        <div id="result" class="hidden mt-6">
+            <h2 class="text-lg font-semibold mb-2">📄 Metin</h2>
+
+            <textarea id="fullText" readonly
+                class="w-full h-32 border rounded-lg p-3 text-sm bg-gray-50 cursor-not-allowed"></textarea>
+
+            <button onclick="copyText()" class="mt-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">
+                Kopyala
+            </button>
+
+            <!-- Segments -->
+            <h2 class="text-lg font-semibold mt-6 mb-2">⏱️ Altyazılar</h2>
+            <div id="segments" class="space-y-2 max-h-64 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        function setLoading(isLoading) {
+            const btn = document.getElementById("transcribeBtn");
+            const spinner = document.getElementById("spinner");
+            const btnText = document.getElementById("btnText");
+
+            btn.disabled = isLoading;
+            spinner.classList.toggle("hidden", !isLoading);
+            btnText.textContent = isLoading ? "İşleniyor..." : "Transcribe";
+
+            document.getElementById("loading").classList.toggle("hidden", !isLoading);
+        }
+
+        async function transcribe() {
+            const url = document.getElementById("youtubeUrl").value;
+            if (!url) {
+                alert("Lütfen bir YouTube linki girin");
+                return;
+            }
+
+            setLoading(true);
+            document.getElementById("result").classList.add("hidden");
+
+            try {
+                const res = await fetch("/transcribe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ youtube_url: url })
+                });
+
+                if (!res.ok) throw new Error("Transcription başarısız");
+
+                const data = await res.json();
+
+                document.getElementById("fullText").value = data.full_text;
+
+                const segmentsDiv = document.getElementById("segments");
+                segmentsDiv.innerHTML = "";
+
+                data.segments.forEach(seg => {
+                    const el = document.createElement("div");
+                    el.className = "p-2 bg-gray-50 border rounded text-sm";
+                    el.innerHTML = `
+                <span class="font-mono text-blue-600">
+                    [${formatTime(seg.start)} - ${formatTime(seg.end)}]
+                </span>
+                ${seg.text}
+            `;
+                    segmentsDiv.appendChild(el);
+                });
+
+                document.getElementById("result").classList.remove("hidden");
+
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function copyText() {
+            const textarea = document.getElementById("fullText");
+            navigator.clipboard.writeText(textarea.value).then(() => {
+                showToast();
+            });
+        }
+
+        function showToast() {
+            const toast = document.getElementById("toast");
+            toast.classList.remove("hidden");
+
+            setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 2000);
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+    </script>
+
+</body>
+
+</html>

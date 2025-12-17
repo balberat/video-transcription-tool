@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+yt-dlp
+transformers
+torch
+python-multipart
+tf-keras
+whisper
